@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.luckybox.mapper.LuckyBoxCardMapper">
+
+    <update id="deduct">
+        update lucky_box_card set stock = stock - #{count}
+        where id = #{id}
+    </update>
+    <update id="batchDisable">
+        update lucky_box_card set status = 1
+        where id in
+        <foreach collection="list" item="i" close=")" open="(" separator="," >
+            #{i.id}
+        </foreach>
+    </update>
+    <select id="getVO" resultType="com.luckybox.pojo.vo.LuckyBoxCardItemVO">
+        select lbc.id, lbc.lucky_box_id, lbc.card_id, lbc.probability_override, lbc.status, lbc.stock, lb.name as luckyBoxName, c.name as cardName
+        from lucky_box_card as lbc left join lucky_box as lb on lbc.lucky_box_id = lb.id left join card as c on lbc.card_id = c.id
+        where lbc.id = #{id}
+    </select>
+    <select id="geBatchVO" resultType="com.luckybox.pojo.vo.LuckyBoxCardItemVO">
+        select lbc.id, lbc.lucky_box_id, lbc.card_id, lbc.probability_override, lbc.status, lbc.stock, lb.name as luckyBoxName, c.name as cardName
+        from lucky_box_card as lbc left join lucky_box as lb on lbc.lucky_box_id = lb.id left join card as c on lbc.card_id = c.id
+    </select>
+</mapper>

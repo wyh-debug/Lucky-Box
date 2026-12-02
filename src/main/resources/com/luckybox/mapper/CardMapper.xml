@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.luckybox.mapper.CardMapper">
+    <update id="deduct">
+        update card set stock = stock - #{stock}
+        where id = #{id}
+    </update>
+    <update id="batchDeduct">
+        update card
+        set stock = case id
+            <foreach collection="list" item="i">
+                when id = #{i.cardId} then stock - #{i.stock}
+            </foreach>
+        end
+        where id in
+            <foreach collection="list" item="item" separator="," open="(" close=")">
+                #{item.cardId}
+            </foreach>
+        and stock != null
+        and stock >= case id
+            <foreach collection="list" item="l">
+                when id = #{l.cardId} then #{l.stock}
+            </foreach>
+        end
+    </update>
+
+    <select id="selectCardList" resultType="com.luckybox.pojo.entity.Card">
+        select c.*, ct.code as cardTypeCode, ct.name as cardTypeName from card as c left join card_type as ct on c.card_type_id = ct.id
+            <where>
+                <if test="dto.name != null and dto.name != ''">
+                    and c.name like concat("%",#{dto.name}, "%")
+                </if>
+                <if test="dto.isLimited != null">
+                    and c.is_limited = #{dto.isLimited}
+                </if>
+                <if test="dto.status != null">
+                    and c.status = #{dto.status}
+                </if>
+            </where>
+        order by c.created_time desc
+    </select>
+    <select id="getCard" resultType="com.luckybox.pojo.dto.CardDTO">
+        select c.*, ct.code as cardTypeCode, ct.name as cardTypeName from card as c left join card_type as ct on c.card_type_id = ct.id
+        where c.id = #{id}
+        order by c.created_time desc
+    </select>
+
+</mapper>

@@ -29,7 +29,14 @@ public class SystemConstants {
     public static final Integer BOX_TYPE_PRODUCT  = 0;
     public static final Integer BOX_TYPE_CARD  = 1;
 
+    //0-SYSTEM-系统, 1-BOX-盲盒, 2-ORDER-订单',
+    public static final Integer NOTIFICATION_TYPE_SYSTEM = 0;
+    public static final Integer NOTIFICATION_TYPE_BOX = 1;
+    public static final Integer NOTIFICATION_TYPE_ORDER = 2;
 
+    //基础类分页设置
+    public static final int BOX_PAGE_NUM = 1;
+    public static final int BOX_PAGE_SIZE = 10;
 
 
 }
