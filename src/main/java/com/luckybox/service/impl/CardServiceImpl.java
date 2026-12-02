@@ -9,6 +9,7 @@ import com.luckybox.constant.RedisConstants;
 import com.luckybox.mapper.CardMapper;
 import com.luckybox.mapper.CardTypeMapper;
 import com.luckybox.mapper.LuckyBoxCardMapper;
+import com.luckybox.mapper.UserCardMapper;
 import com.luckybox.pojo.dto.CardDTO;
 import com.luckybox.pojo.dto.CardSelectDTO;
 import com.luckybox.pojo.dto.PageDTO;
@@ -34,6 +35,7 @@ public class CardServiceImpl extends ServiceImpl<CardMapper, Card> implements IC
     private final StringRedisTemplate stringRedisTemplate;
     private final CardMapper cardMapper;
     private final CacheClient cacheClient;
+    private final UserCardMapper userCardMapper;
     @Override
     public Result createCard(Card card) {
         if(card.getProbability().compareTo(BigDecimal.ONE) > 0) {
@@ -44,13 +46,16 @@ public class CardServiceImpl extends ServiceImpl<CardMapper, Card> implements IC
             return Result.fail("无该分类");
         }
         this.save(card);
+        stringRedisTemplate.delete(RedisConstants.CACHE_CARD_KEY + card.getId());
         return Result.ok();
     }
 
     @Override
     public Result delete(Long id) {
         boolean isExist = luckyBoxCardMapper.existCard(id);
-        if(isExist) {
+        boolean isExist1 = userCardMapper.existCard(id);
+        //用户有卡片，不能删除
+        if(isExist || isExist1) {
             return Result.fail("不可删除");
         }
         boolean suc = this.removeById(id);

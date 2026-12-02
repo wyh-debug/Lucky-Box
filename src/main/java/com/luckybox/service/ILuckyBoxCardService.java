@@ -10,4 +10,12 @@ public interface ILuckyBoxCardService extends IService<LuckyBoxCard> {
     Result create(LuckyBoxCard luckyBoxCard);
 
     Result createBatch(List<LuckyBoxCard> list);
+
+    Result delete(Long id);
+
+    Result batchDelete(List<Long> ids);
+
+    Result get(Long id);
+
+    Result getList();
 }

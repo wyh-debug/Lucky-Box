@@ -2,6 +2,28 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
 <mapper namespace="com.luckybox.mapper.CardMapper">
+    <update id="deduct">
+        update card set stock = stock - #{stock}
+        where id = #{id}
+    </update>
+    <update id="batchDeduct">
+        update card
+        set stock = case id
+            <foreach collection="list" item="i">
+                when id = #{i.cardId} then stock - #{i.stock}
+            </foreach>
+        end
+        where id in
+            <foreach collection="list" item="item" separator="," open="(" close=")">
+                #{item.cardId}
+            </foreach>
+        and stock != null
+        and stock >= case id
+            <foreach collection="list" item="l">
+                when id = #{l.cardId} then #{l.stock}
+            </foreach>
+        end
+    </update>
 
     <select id="selectCardList" resultType="com.luckybox.pojo.entity.Card">
         select c.*, ct.code as cardTypeCode, ct.name as cardTypeName from card as c left join card_type as ct on c.card_type_id = ct.id
@@ -23,4 +45,5 @@
         where c.id = #{id}
         order by c.created_time desc
     </select>
+
 </mapper>

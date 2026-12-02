@@ -4,10 +4,10 @@ import com.luckybox.pojo.dto.Result;
 import com.luckybox.pojo.entity.LuckyBoxCard;
 import com.luckybox.service.ILuckyBoxCardService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.redisson.api.redisnode.RedisSlave;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 import java.util.List;
 
@@ -35,5 +35,32 @@ public class LuckyBoxCardController {
     @PostMapping("/batch")
     public Result createBatch(@RequestBody List<LuckyBoxCard> list) {
         return luckyBoxCardService.createBatch(list);
+    }
+
+    /**
+     *单独删除盲盒卡片
+     * @param id
+     */
+    @DeleteMapping("/{id}")
+    public Result remove(@PathVariable("id") Long id) {
+        return luckyBoxCardService.delete(id);
+    }
+
+    @DeleteMapping("/batch")
+    public Result batchRemove(List<Long> ids) {
+        return luckyBoxCardService.batchDelete(ids);
+    }
+
+    @GetMapping("/{id}")
+    public Result get(@PathVariable("id") Long id) {
+        return luckyBoxCardService.get(id);
+    }
+    /**
+     * 查询所有，分页
+     * @return
+     */
+    @GetMapping("/page")
+    public Result getList() {
+        return luckyBoxCardService.getList();
     }
 }

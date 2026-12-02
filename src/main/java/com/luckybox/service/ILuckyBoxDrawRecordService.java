@@ -5,5 +5,5 @@ import com.luckybox.pojo.dto.Result;
 import com.luckybox.pojo.entity.LuckyBoxDrawRecord;
 
 public interface ILuckyBoxDrawRecordService extends IService<LuckyBoxDrawRecord> {
-    Result create(Long id);
+    Result create(Long id) throws Exception;
 }

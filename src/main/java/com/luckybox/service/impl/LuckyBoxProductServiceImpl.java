@@ -80,6 +80,7 @@ public class LuckyBoxProductServiceImpl extends ServiceImpl<LuckyBoxProductMappe
         if(!suc) {
             return Result.fail("添加失败");
         }
+        stringRedisTemplate.opsForValue().set(RedisConstants.LOCK_BOX_PRODUCT_STOCK + luckyBoxProduct.getId(), String.valueOf(luckyBoxProduct.getStock()));
         return Result.ok();
     }
 
@@ -106,6 +107,8 @@ public class LuckyBoxProductServiceImpl extends ServiceImpl<LuckyBoxProductMappe
         if(!suc) {
             return Result.fail("删除失败");
         }
+        stringRedisTemplate.delete(RedisConstants.LOCK_BOX_PRODUCT_STOCK + id);
+
         return Result.ok();
     }
 
@@ -144,6 +147,8 @@ public class LuckyBoxProductServiceImpl extends ServiceImpl<LuckyBoxProductMappe
         if(!suc) {
             return Result.fail("修改失败");
         }
+        stringRedisTemplate.delete(RedisConstants.LOCK_BOX_PRODUCT_STOCK + luckyBoxProduct.getId());
+        stringRedisTemplate.opsForValue().set(RedisConstants.LOCK_BOX_PRODUCT_STOCK + luckyBoxProduct.getId(), String.valueOf(luckyBoxProduct.getStock()));
         return Result.ok();
     }
 
@@ -197,7 +202,6 @@ public class LuckyBoxProductServiceImpl extends ServiceImpl<LuckyBoxProductMappe
         Long boxId = luckyBoxProducts.getFirst().getLuckyBoxId();
 //        对 boxId 加锁（Redisson ）
         RLock lock = redissonClient.getLock(RedisConstants.BOX_ID_LOCK_KEY + boxId);
-        lock.tryLock();
         boolean isLock;
         try {
             isLock = lock.tryLock(3, 10, TimeUnit.SECONDS);
@@ -206,9 +210,9 @@ public class LuckyBoxProductServiceImpl extends ServiceImpl<LuckyBoxProductMappe
             }
             //查看盲盒id已经存在的列表
             List<LuckyBoxProduct> list = this.list(new LambdaQueryWrapper<LuckyBoxProduct>().eq(LuckyBoxProduct::getLuckyBoxId, boxId));
-            BigDecimal exists = list.stream().map(LuckyBoxProduct::getProbability).reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal exists = list.stream().filter(i -> i.getStock() != null).map(LuckyBoxProduct::getProbability).reduce(BigDecimal.ZERO, BigDecimal::add);
             //概率是否过大
-            BigDecimal total = luckyBoxProducts.stream().map(LuckyBoxProduct::getProbability).reduce(exists, BigDecimal::add);
+            BigDecimal total = luckyBoxProducts.stream().filter(i -> i.getStock() != null).map(LuckyBoxProduct::getProbability).reduce(exists, BigDecimal::add);
 
             if(total.compareTo(BigDecimal.ONE) > 0) {
                 return Result.fail("添加失败，概率过大");
@@ -216,29 +220,59 @@ public class LuckyBoxProductServiceImpl extends ServiceImpl<LuckyBoxProductMappe
             if(total.compareTo(BigDecimal.ONE) < 0) {
                 luckyBoxMapper.update(new LambdaUpdateWrapper<LuckyBox>().eq(LuckyBox::getId, boxId).set(LuckyBox::getStatus, SystemConstants.DISABLE));
             }
-            //判断添加商品的库存够不够(过滤保底商品)
-            List<Long> skuIds = luckyBoxProducts.stream().filter(l -> l.getStock() != null).map(LuckyBoxProduct::getProductSkuId).toList();
-            Map<Long, ProductSku> skuMap = productSkuMapper.selectBatchIds(skuIds).stream()
-                    .collect(Collectors.toMap(ProductSku::getId, Function.identity()));
-            for(LuckyBoxProduct item : luckyBoxProducts) {
-                ProductSku sku = skuMap.get(item.getProductSkuId());
-                if (sku == null) {
-                    return Result.fail("商品SKU不存在: " + item.getProductSkuId());
-                }
-                // 判断真实库存是否够分给盲盒
-                if (sku.getStock() - item.getStock() < 0) {
-                    return Result.fail("商品SKU库存不足，ID: " + item.getProductSkuId() + "，剩余库存: " + sku.getStock());
-                }
+            // 1. 挑出盲盒里设为无限库存（保底）的 SKU ID
+            Set<Long> defaultId = luckyBoxProducts.stream()
+                    .filter(i -> i.getStock() == null)
+                    .map(LuckyBoxProduct::getProductSkuId)
+                    .collect(Collectors.toSet());
 
-                if(total.compareTo(BigDecimal.ONE) < 0) {
-                    luckyBoxMapper.update(new LambdaUpdateWrapper<LuckyBox>().set(LuckyBox::getStatus, SystemConstants.DISABLE).eq(LuckyBox::getId, luckyBoxProducts.getFirst().getLuckyBoxId()));
-                }
-                }
+// 2. ⭐ 核心防御：只有传了保底商品，才去数据库查它的真实库存
+            if (!defaultId.isEmpty()) {
+                List<ProductSku> defaultProductSkus = productSkuMapper.selectBatchIds(defaultId);
 
-            int c = productSkuMapper.updateBatch(luckyBoxProducts);
-            if(c != luckyBoxProducts.size()) {
-                return Result.fail("添加失败");
+                // 3. 校验：如果这些保底商品的真实库存是有限的（!= null），直接拦截！
+                boolean noCount = defaultProductSkus.stream().anyMatch(i -> i.getStock() != null);
+                if (noCount) {
+                    // ⭐ 用抛异常代替 return，防止吞库存
+                    throw new RuntimeException("拦截：你选择的保底商品真实库存是有限的，无法设为无限保底！");
+                }
             }
+
+            //如果productSkus的库存为空指定满足库存要求
+            List<Long> skuIds = luckyBoxProducts.stream()
+                    .map(LuckyBoxProduct::getProductSkuId)
+                    // 过滤掉可能为null的脏数据
+                    .filter(Objects::nonNull)
+                    .toList();
+
+            // 默认空Map
+            Map<Long, ProductSku> skuMap = new HashMap<>();
+            if (!skuIds.isEmpty()) {
+                skuMap = productSkuMapper.selectBatchIds(skuIds).stream()
+                        .collect(Collectors.toMap(ProductSku::getId, Function.identity()));
+            }
+
+            // 4. 过滤出真正需要扣减真实库存的列表
+            Map<Long, ProductSku> finalSkuMap = skuMap;
+            List<LuckyBoxProduct> needDeductList = luckyBoxProducts.stream()
+                    .filter(item -> {
+                        if (item.getStock() == null) {
+                            return false;
+                        }
+                        ProductSku sku = finalSkuMap.get(item.getProductSkuId());
+                        return sku != null && sku.getStock() != null;
+                    })
+                    .toList();
+
+            // 5. 执行扣减（集合为空时不执行）
+            if (!needDeductList.isEmpty()) {
+                int c = productSkuMapper.updateBatch(needDeductList);
+                if (c != needDeductList.size()) {
+                    throw new RuntimeException("商品真实库存不足，添加失败");
+                }
+            }
+
+
 
             boolean suc = luckyBoxProductMapper.insertBatch(luckyBoxProducts);
                 Long count = this.count(new LambdaQueryWrapper<LuckyBoxProduct>().eq(LuckyBoxProduct::getLuckyBoxId, luckyBoxProducts.getFirst().getLuckyBoxId())
@@ -263,6 +297,7 @@ public class LuckyBoxProductServiceImpl extends ServiceImpl<LuckyBoxProductMappe
                 lock.unlock();
             }
         }
+
 
         return Result.ok();
     }

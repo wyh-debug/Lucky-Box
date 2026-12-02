@@ -23,4 +23,5 @@ public class RedisConstants {
     public static final Long CACHE_CARD_TTL = 36000L;
     public static final String LOCK_CARD_KEY = "lock:card:";
     public static final String LOCK_PRODUCT_STOCK = "lock:product:stock:";
+    public static final String LOCK_BOX_PRODUCT_STOCK = "lock:box:product:stock:";
 }

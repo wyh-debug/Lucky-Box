@@ -52,7 +52,7 @@ public class ProductOrderServiceImpl extends ServiceImpl<ProductOrderMapper, Pro
         Long skuId = orderDTO.getId();
         ProductSku sku = productSkuMapper.selectById(skuId);
         if(sku == null) {
-            Result.fail("商品不存在");
+            return Result.fail("商品不存在");
         }
         //更新库存
         Long remain = stringRedisTemplate.opsForValue().decrement(RedisConstants.LOCK_PRODUCT_STOCK + orderDTO.getId(), orderDTO.getCount());
@@ -67,7 +67,7 @@ public class ProductOrderServiceImpl extends ServiceImpl<ProductOrderMapper, Pro
         );
         //发送消息
         try {
-            rabbitTemplate.convertAndSend(MqConstants.ORDER_TOPIC_EXCHANGE, MqConstants.ORDER_INSERT_KEY, orderMessage);
+            rabbitTemplate.convertAndSend(MqConstants.ORDER_TOPIC_EXCHANGE, MqConstants.ORDER_PRODUCT_INSERT_KEY, orderMessage);
         } catch (AmqpException e) {
             stringRedisTemplate.opsForValue().increment(RedisConstants.LOCK_PRODUCT_STOCK + orderDTO.getId(), orderDTO.getCount());
             return Result.fail("系统繁忙");
@@ -94,22 +94,29 @@ public class ProductOrderServiceImpl extends ServiceImpl<ProductOrderMapper, Pro
 //        return true;
 //    }
 
+    @Transactional
     @Override
-    public Long addOrder(Long id, Long skuId, Long addressId, int count) {
+    public Long addOrder(Long id, Long skuId, Long addressId, int count) throws Exception {
+        //查询商品
+        ProductSku productSku = productSkuMapper.selectById(skuId);
+        if(productSku == null) {
+            throw new Exception("商品不存在");
+        }
+
+        //生成订单id
         long orderId = orderIdGenerate.nextId("order:");
+        //创建订单
         BaseOrder baseOrder = new BaseOrder();
         baseOrder.setId(orderId);
-        baseOrder.setType(SystemConstants.ORDER_TYPE_PRODUCT);
-        Address address = addressMapper.selectById(addressId);
-        AddressDTO dto = BeanUtil.copyProperties(address, AddressDTO.class);
-        baseOrder.setAddress(JSONUtil.toJsonStr(dto));
+        baseOrder.setAddress(JSONUtil.toJsonStr(addressMapper.selectById(addressId)));
         baseOrderMapper.insert(baseOrder);
+        //创建子订单
         ProductOrder productOrder = new ProductOrder();
         productOrder.setId(orderId);
-        productOrder.setProductSkuId(id);
-        productOrder.setCount(count);
         productOrder.setProductSkuId(skuId);
+        productOrder.setCount(count);
         productOrderMapper.insert(productOrder);
+        //失败返回订单
         return orderId;
     }
 

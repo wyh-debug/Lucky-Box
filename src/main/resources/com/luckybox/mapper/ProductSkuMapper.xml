@@ -13,6 +13,7 @@
             <foreach collection="dto" item="i" separator="," close=")" open="(">
                 #{i.productSkuId}
             </foreach>
+        AND stock IS NOT NULL
         AND stock >= CASE id
         <foreach collection="dto" item="i">
             WHEN #{i.productSkuId} THEN #{i.stock}
@@ -21,6 +22,6 @@
     </update>
     <update id="deductStock">
         update product_sku set stock = stock - #{count}
-        where id = #{skuId}
+        where id = #{id}
     </update>
 </mapper>

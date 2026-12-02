@@ -5,6 +5,7 @@ import com.luckybox.service.ILuckyBoxDrawRecordService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
+
 @RestController
 @RequestMapping("/draw-record")
 @RequiredArgsConstructor
@@ -17,7 +18,7 @@ public class LuckyBoxDrawRecordController {
      * @return
      */
     @PostMapping("/{id}")
-    public Result draw(@PathVariable("id") Long id) {
+    public Result draw(@PathVariable("id") Long id) throws Exception {
         return luckyBoxDrawRecordService.create(id);
     }
 

@@ -12,6 +12,7 @@ public class CardDTO {
     private Long cardTypeId;               // 卡片类型ID
 
 
+
     private String cardTypeName;             //卡片类型名称
     private String cardTypeCode;            //卡片类型编码
 
