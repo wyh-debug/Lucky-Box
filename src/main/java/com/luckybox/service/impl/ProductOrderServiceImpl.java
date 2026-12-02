@@ -74,6 +74,25 @@ public class ProductOrderServiceImpl extends ServiceImpl<ProductOrderMapper, Pro
         }
         return Result.ok(orderId);
     }
+//
+//    @Override
+//    @Transactional
+//    public boolean buildOrder(long orderId, OrderDTO orderDTO) {
+//        Long userId = UserHolder.getUser().getId();
+//        BaseOrder baseOrder = new BaseOrder();
+//        baseOrder.setId(orderId);
+//        baseOrder.setType(SystemConstants.ORDER_TYPE_PRODUCT);
+//        Address address = addressMapper.selectById(orderDTO.getAddressId());
+//        AddressDTO dto = BeanUtil.copyProperties(address, AddressDTO.class);
+//        baseOrder.setAddress(JSONUtil.toJsonStr(dto));
+//        baseOrderMapper.insert(baseOrder);
+//        ProductOrder productOrder = new ProductOrder();
+//        productOrder.setId(orderId);
+//        productOrder.setProductSkuId(orderDTO.getId());
+//        productOrder.setCount(orderDTO.getCount());
+//        productOrderMapper.insert(productOrder);
+//        return true;
+//    }
 
     @Transactional
     @Override
