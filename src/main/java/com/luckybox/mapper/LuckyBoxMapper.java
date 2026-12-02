@@ -9,6 +9,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import java.util.List;
 import java.util.Set;
 
 @Mapper
@@ -22,4 +23,6 @@ public interface LuckyBoxMapper extends BaseMapper<LuckyBox> {
 
     @Select("select lb.*, lbc.name as categoryName from lucky_box as lb left join lucky_box_category as lbc on lb.category_id = lbc.id where lb.id = #{boxId}")
     LuckyBox selectBox(@Param("boxId") Long boxId);
+
+
 }

@@ -10,6 +10,7 @@
     </update>
 
 
+
     <select id="getBoxList" resultType="com.luckybox.pojo.vo.LuckyBoxVO">
         select b.*, c.name as categoryName from lucky_box as b left join lucky_box_category as c on
             b.category_id = c.id

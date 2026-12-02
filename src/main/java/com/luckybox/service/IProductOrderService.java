@@ -15,5 +15,5 @@ public interface IProductOrderService extends IService<ProductOrder> {
      * @param id
      * @return 订单id
      */
-    Long addOrder(Long id, Long skuId, Long addressId, int count);
+    Long addOrder(Long id, Long skuId, Long addressId, int count) throws Exception;
 }
